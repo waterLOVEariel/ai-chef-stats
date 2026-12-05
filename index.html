@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>统计小厨房 · 智能食谱与营养分析</title>
+  <style>
+    :root {
+      --bg: #faf7f2;
+      --card: #ffffff;
+      --text: #2d2a26;
+      --muted: #7a7368;
+      --accent: #e74c3c;
+      --accent2: #f39c12;
+      --green: #27ae60;
+      --border: #eee6da;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    .hero {
+      text-align: center;
+      padding: 72px 20px 48px;
+    }
+    .hero .emoji { font-size: 64px; }
+    .hero h1 { font-size: 40px; margin: 16px 0 8px; letter-spacing: 1px; }
+    .hero .subtitle { color: var(--muted); font-size: 18px; max-width: 640px; margin: 0 auto; }
+    .badges { margin-top: 20px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+    .badge {
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 6px 16px;
+      border-radius: 999px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+    .cta {
+      display: inline-block;
+      margin-top: 32px;
+      background: var(--accent);
+      color: #fff;
+      padding: 14px 36px;
+      border-radius: 12px;
+      font-size: 17px;
+      font-weight: 600;
+      text-decoration: none;
+      box-shadow: 0 6px 20px rgba(231, 76, 60, 0.3);
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .cta:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(231, 76, 60, 0.4); }
+    .container { max-width: 960px; margin: 0 auto; padding: 0 20px 80px; }
+    .section { margin-top: 56px; }
+    .section h2 {
+      font-size: 26px;
+      margin-bottom: 24px;
+      text-align: center;
+      position: relative;
+    }
+    .section h2::after {
+      content: "";
+      display: block;
+      width: 48px;
+      height: 3px;
+      background: var(--accent2);
+      margin: 12px auto 0;
+      border-radius: 2px;
+    }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 20px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    }
+    .card .icon { font-size: 34px; }
+    .card h3 { font-size: 18px; margin: 12px 0 8px; }
+    .card p { color: var(--muted); font-size: 15px; }
+    .feature { display: flex; gap: 16px; align-items: flex-start; padding: 18px 0; border-bottom: 1px solid var(--border); }
+    .feature:last-child { border-bottom: none; }
+    .feature .f-icon { font-size: 28px; flex-shrink: 0; }
+    .feature h3 { font-size: 17px; margin-bottom: 4px; }
+    .feature p { color: var(--muted); font-size: 14px; }
+    footer { text-align: center; color: var(--muted); font-size: 14px; padding: 40px 20px; }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <div class="emoji">🍳</div>
+    <h1>统计小厨房</h1>
+    <p class="subtitle">基于 LangChain 与应用统计的智能食谱生成与营养数据分析 —— 输入手头食材，AI 为你设计一道菜，并用数据告诉你这顿饭的营养、热量与成本。</p>
+    <div class="badges">
+      <span class="badge">LangChain</span>
+      <span class="badge">Streamlit</span>
+      <span class="badge">Pandas</span>
+      <span class="badge">应用统计</span>
+    </div>
+    <a class="cta" href="https://share.streamlit.io/" target="_blank" rel="noopener">▶ 进入在线应用</a>
+  </div>
+
+  <div class="container">
+    <div class="section">
+      <h2>核心功能</h2>
+      <div class="grid">
+        <div class="card">
+          <div class="icon">🧠</div>
+          <h3>智能食谱生成</h3>
+          <p>输入食材清单，LangChain 调用大模型为你设计一道家常菜，附食材明细与烹饪步骤。</p>
+        </div>
+        <div class="card">
+          <div class="icon">📐</div>
+          <h3>结构化输出</h3>
+          <p>用 PydanticOutputParser 强制 LLM 输出严格 JSON，保证数据可解析、可统计。</p>
+        </div>
+        <div class="card">
+          <div class="icon">🥧</div>
+          <h3>营养元素统计</h3>
+          <p>计算蛋白质、脂肪、碳水化合物的供能占比，生成直观饼图。</p>
+        </div>
+        <div class="card">
+          <div class="icon">🔥</div>
+          <h3>卡路里与成本</h3>
+          <p>用 Pandas 汇总单餐总热量，按预设单价估算成本，生成对比柱状图。</p>
+        </div>
+        <div class="card">
+          <div class="icon">🧾</div>
+          <h3>食材利用率</h3>
+          <p>统计输入食材在食谱中的使用频次，践行「食材不浪费」。</p>
+        </div>
+        <div class="card">
+          <div class="icon">🖥️</div>
+          <h3>可视化前端</h3>
+          <p>Streamlit 构建交互界面，输入框 + 生成按钮 + 图表开箱即用。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>为什么是 AI × 应用统计</h2>
+      <div class="card">
+        <p>大语言模型擅长生成自然语言内容，却天然不擅长「精确计算」。本项目让 AI 负责创意生成，让应用统计（Pandas + Matplotlib）负责量化分析，二者互补，实现「生成 + 量化」的闭环。</p>
+      </div>
+      <div class="feature">
+        <div class="f-icon">⚙️</div>
+        <div>
+          <h3>技术栈</h3>
+          <p>uv · LangChain · Pydantic · Streamlit · Pandas · Matplotlib</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="f-icon">🔐</div>
+        <div>
+          <h3>密钥安全</h3>
+          <p>API Key 通过 .env / Streamlit Secrets 管理，绝不硬编码，人人可填入自己的密钥直接运行。</p>
+        </div>
+      </div>
+      <div class="feature">
+        <div class="f-icon">📂</div>
+        <div>
+          <h3>开源</h3>
+          <p>完整源代码与运行说明见 GitHub 仓库。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>《人工智能基础与应用》期末大作业 · 统计小厨房</p>
+    <p>在线应用地址请见下方 CTA 按钮 · 源码见 <a href="https://github.com/" target="_blank" rel="noopener">GitHub 仓库</a></p>
+  </footer>
+</body>
+</html>

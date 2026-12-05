@@ -1,0 +1,15 @@
+# 密钥文件 —— 绝不提交到版本库
+.env
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Streamlit 运行时（config.toml 需提交，其余忽略）
+.streamlit/*
+!.streamlit/config.toml
+*.log
+.DS_Store
