@@ -181,7 +181,9 @@ def generate_recipe(
 
     # 填充 prompt（history 留空，本项目不启用多轮记忆）
     messages = _prompt.format_messages(
-        history=[], input=[HumanMessage(content=content)]
+        history=[],
+        format_instructions=format_instructions,
+        input=[HumanMessage(content=content)],
     )
 
     # 调用 LLM 并解析
