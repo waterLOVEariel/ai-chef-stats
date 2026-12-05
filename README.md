@@ -125,16 +125,6 @@ uv run streamlit run app/web.py
 
 > 说明：本作业要求网页项目部署到 GitHub Pages 并能访问。Streamlit 是交互式应用、依赖后端 Python 运行时，无法用纯静态的 GitHub Pages 承载，因此推荐部署到 **Streamlit Community Cloud**（免费）。如课程要求必须提供 GitHub Pages 链接，可在仓库根放一个静态介绍页 `index.html` 作为项目说明入口，实际应用运行在 Streamlit Cloud。
 
-### ⚠️ 公开访问会消耗你的额度
-
-部署到 Streamlit Cloud 后，链接是**公开可访问**的。此时所有访客的每次「生成食谱」请求，都由**你**配置在 Secrets 里的 API Key 计费——访客无需登录、也看不到你的 Key，但**费用/额度记在你账上**。
-
-请务必注意：
-
-- **控制传播范围**：作业链接尽量只在需要时分享，避免被大量转发导致额度被刷爆。
-- **设置用量限额**：在阿里云 MaaS / DeepSeek / OpenAI 等控制台为你的 API Key 设置**单日调用上限或额度告警**，防止异常消耗。
-- **定期轮换密钥**：一旦 Key 意外泄露（如截图、日志、前端报错），立即在服务商控制台**重置 Key**，并在 Streamlit Cloud 的 Secrets 中同步更新。
-- **随时可停用**：不再需要对外提供时，可在 Streamlit Cloud 删除应用，或在服务商侧停用/删除对应 Key，立即切断访问。
 
 ---
 
