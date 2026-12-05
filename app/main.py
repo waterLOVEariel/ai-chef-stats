@@ -63,18 +63,29 @@ class Recipe(BaseModel):
     tips: Optional[str] = Field(default=None, description="烹饪小贴士（可选）")
 
 
+class RecipeResult(BaseModel):
+    """LLM 返回的完整结果：识别到的食材 + 多道候选菜谱。"""
+
+    identified_ingredients: list[str] = Field(
+        description="从用户输入（文字和/或图片）中识别出的可用食材名称列表"
+    )
+    recipes: list[Recipe] = Field(description="推荐的 3 道候选菜谱，各不相同")
+
+
 # ---------------------------------------------------------------------------
 # 2. Prompt 设计 + 输出解析器
 # ---------------------------------------------------------------------------
-_output_parser = PydanticOutputParser(pydantic_object=Recipe)
+_output_parser = PydanticOutputParser(pydantic_object=RecipeResult)
 
-_SYSTEM_TEMPLATE = """你是一名专业的私人厨师兼营养师。用户会给出他们手头有的食材（可能是文字清单，也可能是食材照片），请据此设计一道家常菜。
+_SYSTEM_TEMPLATE = """你是一名专业的私人厨师兼营养师。用户会给出他们手头有的食材（可能是文字清单，也可能是食材照片，或两者都有），请据此设计多道不同的家常菜。
 
 要求：
-1. 如果用户提供了食材照片，请先仔细识别图片中所有可见的食材；如果是文字清单，则直接使用清单中的食材。
-2. 优先使用用户提供的食材，可合理补充必要的调味料和少量配菜。
-3. 只输出一道菜，营养数据尽量贴近真实（按常见食材每 100 克的营养成分估算）。
-4. 严格按照下面给出的 JSON 格式输出，不要输出任何多余文字、解释或 Markdown 代码块。
+1. 如果用户提供了食材照片，请先仔细识别图片中所有可见的食材；如果同时还有文字清单，把两者合并作为可用食材。
+2. 在 identified_ingredients 字段中，列出识别出的全部可用食材名称（合并文字与图片）。
+3. 基于这些食材，设计 3 道【各不相同的】家常菜，每道菜尽量用到不同组合的食材，体现多样性。
+4. 优先使用用户提供的食材，可合理补充必要的调味料和少量配菜。
+5. 营养数据尽量贴近真实（按常见食材每 100 克的营养成分估算）。
+6. 严格按照下面给出的 JSON 格式输出，不要输出任何多余文字、解释或 Markdown 代码块。
 
 {format_instructions}
 """
@@ -96,7 +107,7 @@ def _build_messages(
 
     if image_bytes:
         image_url = _image_to_data_uri(image_bytes, image_mime)
-        text = ingredients.strip() or "请识别图片中的食材，并据此设计一道菜。"
+        text = ingredients.strip() or "请识别图片中的食材，并据此设计几道不同的菜。"
         human = HumanMessage(
             content=[
                 {"type": "text", "text": text},
@@ -104,7 +115,7 @@ def _build_messages(
             ]
         )
     else:
-        text = ingredients.strip() or "请根据常见家常食材设计一道菜。"
+        text = ingredients.strip() or "请根据常见家常食材设计几道不同的菜。"
         human = HumanMessage(content=text)
 
     return [system, human]
@@ -174,24 +185,19 @@ def generate_recipe(
     ingredients: str = "",
     image_bytes: Optional[bytes] = None,
     image_mime: str = "image/jpeg",
-) -> Recipe:
-    """接收食材清单文本和/或食材图片，调用 LLM 返回结构化食谱（非流式）。
-
-    Args:
-        ingredients: 用户输入的食材清单文本（可为空，当只传图片时）。
-        image_bytes: 食材图片的原始字节（可选）。
-        image_mime: 图片 MIME 类型，如 "image/jpeg"、"image/png"。
+) -> RecipeResult:
+    """接收食材清单文本和/或食材图片，调用 LLM 返回结构化结果（非流式）。
 
     Returns:
-        结构化的 Recipe 对象。
+        结构化的 RecipeResult 对象（含识别食材 + 多道候选菜谱）。
     """
     llm = _get_llm()
     format_instructions = _output_parser.get_format_instructions()
     messages = _build_messages(ingredients, format_instructions, image_bytes, image_mime)
 
     response = llm.invoke(messages)
-    recipe: Recipe = _output_parser.parse(response.content)
-    return recipe
+    result: RecipeResult = _output_parser.parse(response.content)
+    return result
 
 
 def stream_recipe(

@@ -84,6 +84,48 @@ with st.sidebar:
         st.warning("⚠️ 未配置 API Key，请先创建 .env 文件。")
 
 # ---------------------------------------------------------------------------
+# 单道菜详情渲染
+# ---------------------------------------------------------------------------
+def _render_recipe_detail(recipe, servings: int):
+    """渲染单道菜的完整详情：基本信息、食材、步骤、营养与成本图表。"""
+    st.markdown(f"### 🍳 {recipe.title}")
+    col1, col2, col3 = st.columns(3)
+    col1.metric("制作难度", recipe.difficulty)
+    col2.metric("烹饪时长", recipe.cooking_time)
+    col3.metric("单份热量", f"{recipe.nutrition.calories:.0f} kcal")
+
+    st.markdown("#### 所需食材")
+    st.table(
+        {
+            "食材": [i.name for i in recipe.ingredients],
+            "用量": [i.amount for i in recipe.ingredients],
+            "参考单价(元)": [f"{i.unit_price:.2f}" for i in recipe.ingredients],
+        }
+    )
+
+    st.markdown("#### 烹饪步骤")
+    for idx, step in enumerate(recipe.steps, start=1):
+        st.write(f"{idx}. {step}")
+
+    if recipe.tips:
+        st.info(f"💡 小贴士：{recipe.tips}")
+
+    # ---- 统计摘要 ----
+    st.divider()
+    st.markdown("#### 📊 统计摘要")
+    st.markdown(stats.summarize(recipe, servings))
+
+    # ---- 图表区 ----
+    st.markdown("#### 📈 营养与成本分析")
+    chart_col1, chart_col2 = st.columns(2)
+    with chart_col1:
+        st.pyplot(stats.nutrition_ratio_pie(recipe))
+    with chart_col2:
+        _total_cal, _per_cost, _total_cost, fig = stats.calories_cost_bar(recipe, servings)
+        st.pyplot(fig)
+
+
+# ---------------------------------------------------------------------------
 # 主区域：结果展示
 # ---------------------------------------------------------------------------
 if generate_btn:
@@ -122,9 +164,9 @@ if generate_btn:
                 st.error(f"生成失败：{msg}")
             st.stop()
 
-        # 流式结束后，把原始 JSON 解析成结构化食谱对象
+        # 流式结束后，把原始 JSON 解析成结构化结果对象
         try:
-            recipe = main._output_parser.parse(raw_text)
+            result = main._output_parser.parse(raw_text)
         except Exception as e:  # noqa: BLE001
             st.error(f"输出解析失败：{e}\n\n模型原始输出：\n```\n{raw_text}\n```")
             st.stop()
@@ -132,50 +174,37 @@ if generate_btn:
         # 隐藏原始 JSON，转为正式展示
         raw_placeholder.empty()
 
-        # ---- 食谱正文 ----
-        st.subheader(f"🍽️ {recipe.title}")
-        col1, col2, col3 = st.columns(3)
-        col1.metric("制作难度", recipe.difficulty)
-        col2.metric("烹饪时长", recipe.cooking_time)
-        col3.metric("单份热量", f"{recipe.nutrition.calories:.0f} kcal")
+        recipes = result.recipes
+        identified = result.identified_ingredients
 
-        st.markdown("#### 所需食材")
-        st.table(
-            {
-                "食材": [i.name for i in recipe.ingredients],
-                "用量": [i.amount for i in recipe.ingredients],
-                "参考单价(元)": [f"{i.unit_price:.2f}" for i in recipe.ingredients],
-            }
-        )
+        # ---- 识别到的食材 ----
+        if identified:
+            st.subheader("🧺 识别到的可用食材")
+            st.write("、".join(identified))
 
-        st.markdown("#### 烹饪步骤")
-        for idx, step in enumerate(recipe.steps, start=1):
-            st.write(f"{idx}. {step}")
-
-        if recipe.tips:
-            st.info(f"💡 小贴士：{recipe.tips}")
-
-        # ---- 统计摘要 ----
-        st.divider()
-        st.subheader("📊 统计摘要")
-        st.markdown(stats.summarize(recipe, ingredients, servings))
-
-        # ---- 图表区 ----
-        st.subheader("📈 营养与成本分析")
-        chart_col1, chart_col2 = st.columns(2)
-        with chart_col1:
-            st.pyplot(stats.nutrition_ratio_pie(recipe))
-        with chart_col2:
-            _total_cal, _per_cost, _total_cost, fig = stats.calories_cost_bar(recipe, servings)
-            st.pyplot(fig)
-
+        # ---- 全局：食材利用率分析（跨所有候选菜）----
         st.subheader("🧾 食材利用率分析")
-        usage_df, usage_fig = stats.ingredient_usage_bar(recipe, ingredients)
+        usage_df, usage_fig = stats.ingredient_usage_bar(recipes, identified)
         c3, c4 = st.columns([1, 2])
         with c3:
             st.dataframe(usage_df, use_container_width=True)
         with c4:
             st.pyplot(usage_fig)
+
+        st.divider()
+
+        # ---- 候选菜谱列表 ----
+        st.subheader(f"🍽️ 为你推荐 {len(recipes)} 道菜（点开查看详情）")
+        recipe_titles = [r.title for r in recipes]
+
+        # 用 selectbox 让用户选择要看哪道菜
+        selected_title = st.selectbox("选择菜品", recipe_titles, key="recipe_selector")
+
+        # 找到选中的菜
+        for recipe in recipes:
+            if recipe.title == selected_title:
+                _render_recipe_detail(recipe, servings)
+                break
 
 else:
     st.info("👈 在左侧输入食材文字或上传食材照片，点击「生成食谱」开始。")

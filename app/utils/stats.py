@@ -52,30 +52,28 @@ plt.rcParams["axes.unicode_minus"] = False  # 正确显示负号
 # 1. 营养元素统计（饼图）
 # ---------------------------------------------------------------------------
 def nutrition_ratio_pie(recipe) -> "plt.Figure":
-    """统计蛋白质 / 脂肪 / 碳水化合物的供能占比并绘制饼图。
+    """统计蛋白质 / 脂肪 / 碳水化合物的质量占比（克数比例）并绘制饼图。
 
-    营养学口径：三大宏量营养素的热量系数固定为
-    蛋白质 4 kcal/g、脂肪 9 kcal/g、碳水 4 kcal/g，
-    因此「占比」按各自提供的热量计算，而非质量克数。
+    口径：直接按三大营养素的克数计算占比，直观反映「这顿饭吃进多少蛋白/脂肪/碳水」。
     """
     n = recipe.nutrition
-    kcal = {
-        "蛋白质": n.protein * 4,
-        "脂肪": n.fat * 9,
-        "碳水化合物": n.carbs * 4,
+    grams = {
+        "蛋白质": n.protein,
+        "脂肪": n.fat,
+        "碳水化合物": n.carbs,
     }
-    total = sum(kcal.values())
+    total = sum(grams.values())
 
     # 用 Pandas 组织数据，便于后续扩展（例如输出成表）
     df = pd.DataFrame(
-        {"营养素": list(kcal.keys()), "供能(kcal)": list(kcal.values())}
+        {"营养素": list(grams.keys()), "重量(g)": list(grams.values())}
     )
-    df["占比"] = df["供能(kcal)"] / total * 100
+    df["占比"] = df["重量(g)"] / total * 100
 
     fig, ax = plt.subplots(figsize=(5, 4))
     colors = ["#e74c3c", "#f1c40f", "#2ecc71"]
     wedges, _texts, autotexts = ax.pie(
-        df["供能(kcal)"],
+        df["重量(g)"],
         labels=df["营养素"],
         autopct="%1.1f%%",
         startangle=90,
@@ -85,7 +83,7 @@ def nutrition_ratio_pie(recipe) -> "plt.Figure":
     for at in autotexts:
         at.set_color("white")
         at.set_fontsize(11)
-    ax.set_title("三大宏量营养素供能占比", fontsize=13, fontweight="bold")
+    ax.set_title("三大宏量营养素质量占比", fontsize=13, fontweight="bold")
     ax.axis("equal")
     fig.tight_layout()
     return fig
@@ -142,31 +140,34 @@ def calories_cost_bar(recipe, servings: int = 2) -> tuple[float, float, float, "
 # ---------------------------------------------------------------------------
 # 3. 食材利用率分析（柱状图）
 # ---------------------------------------------------------------------------
-def _tokenize(text: str) -> list[str]:
-    """把中文食材清单拆成单个食材名。
+def _normalize(name: str) -> str:
+    """轻量归一化：去掉常见冗余字符，便于食材名匹配。"""
+    return name.strip()
 
-    简单策略：按常见分隔符切分，再去除空白与标点噪声。
-    不追求 NLP 级分词，足够用于频次统计演示。
+
+def ingredient_usage_bar(recipes, identified_ingredients) -> tuple[pd.DataFrame, "plt.Figure"]:
+    """统计「识别出的食材」在所有候选菜谱中的使用频次，绘制柱状图。
+
+    命中规则：某食材若出现在任意一道菜的食材清单名称中，计数 +1。
+    因此同一食材最多被计数 len(recipes) 次，反映它的「利用率」。
+
+    Args:
+        recipes: 候选菜谱列表（每个是 main.Recipe）。
+        identified_ingredients: 识别出的食材名称列表（来自文字+图片）。
+
+    Returns:
+        (使用频次 DataFrame, 柱状图)
     """
-    import re
-
-    parts = re.split(r"[,，、\s;；/]+", text.strip())
-    return [p for p in parts if p]
-
-
-def ingredient_usage_bar(recipe, user_input: str) -> tuple[pd.DataFrame, "plt.Figure"]:
-    """统计用户输入食材在食谱中的使用频次，绘制柱状图。
-
-    命中规则：用户输入的某个食材，若其名称出现在食谱食材清单的任意条目名中，
-    记为「已使用」；否则记为「未使用」。返回命中明细 DataFrame 与柱状图。
-    """
-    user_ingredients = _tokenize(user_input)
-    used_names = {ing.name for ing in recipe.ingredients}
+    used_names = [ing.name for r in recipes for ing in r.ingredients]
 
     rows = []
-    for u in user_ingredients:
-        hit = any(u in name or name in u for name in used_names)
-        rows.append({"输入食材": u, "使用次数": int(hit)})
+    for u in identified_ingredients:
+        uu = _normalize(u)
+        if not uu:
+            continue
+        # 该食材在所有菜谱中出现的次数
+        count = sum(1 for name in used_names if uu in name or name in uu)
+        rows.append({"输入食材": uu, "使用次数": count})
 
     df = pd.DataFrame(rows)
     if df.empty:
@@ -174,10 +175,10 @@ def ingredient_usage_bar(recipe, user_input: str) -> tuple[pd.DataFrame, "plt.Fi
 
     fig, ax = plt.subplots(figsize=(5, 4))
     bars = ax.bar(df["输入食材"], df["使用次数"], color="#27ae60", width=0.5)
-    ax.set_title("输入食材利用率", fontsize=13, fontweight="bold")
-    ax.set_ylabel("是否使用（1=已用）")
-    ax.set_ylim(0, 1.5)
-    ax.set_yticks([0, 1])
+    ax.set_title("输入食材在候选菜谱中的使用频次", fontsize=13, fontweight="bold")
+    ax.set_ylabel("使用次数")
+    max_v = int(df["使用次数"].max()) if not df.empty else 1
+    ax.set_ylim(0, max(max_v, 1) + 0.8)
     for b, v in zip(bars, df["使用次数"]):
         ax.text(b.get_x() + b.get_width() / 2, v + 0.03, str(v), ha="center")
     fig.tight_layout()
@@ -188,7 +189,7 @@ def ingredient_usage_bar(recipe, user_input: str) -> tuple[pd.DataFrame, "plt.Fi
 # ---------------------------------------------------------------------------
 # 汇总辅助：返回一份可读的统计摘要文本
 # ---------------------------------------------------------------------------
-def summarize(recipe, user_input: str, servings: int = 2) -> str:
+def summarize(recipe, servings: int = 2) -> str:
     """生成一份 Markdown 格式的统计摘要，便于前端直接展示。"""
     total_cal, per_cost, total_cost, _ = calories_cost_bar(recipe, servings)
     n = recipe.nutrition
