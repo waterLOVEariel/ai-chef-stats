@@ -13,3 +13,8 @@ venv/
 !.streamlit/config.toml
 *.log
 .DS_Store
+
+# 作业提交材料（本地保留，不提交到公开仓库）
+实验报告.md
+项目提交清单.md
+*.docx
