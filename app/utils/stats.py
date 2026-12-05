@@ -12,7 +12,7 @@
 
 from __future__ import annotations
 
-from typing import Sequence
+import os
 
 import matplotlib
 import pandas as pd
@@ -20,15 +20,31 @@ import pandas as pd
 # 无 GUI 环境下使用非交互式后端（Streamlit 内必须）
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib import font_manager  # noqa: E402
 
-# 中文字体适配：优先使用系统中文字体，避免图表中文乱码
-plt.rcParams["font.sans-serif"] = [
-    "Microsoft YaHei",
-    "SimHei",
-    "PingFang SC",
-    "Noto Sans CJK SC",
-    "DejaVu Sans",
-]
+# ---------------------------------------------------------------------------
+# 中文字体适配：优先加载项目内置的 Noto Sans SC 字体文件，
+# 不依赖系统字体，确保本地与 Streamlit Cloud（Linux 服务器）图表中文均不乱码。
+# ---------------------------------------------------------------------------
+_FONT_PATH = os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))),  # app/
+    "assets",
+    "NotoSansSC-Regular.otf",
+)
+
+if os.path.exists(_FONT_PATH):
+    font_manager.fontManager.addfont(_FONT_PATH)
+    _font_name = font_manager.FontProperties(fname=_FONT_PATH).get_name()
+    plt.rcParams["font.sans-serif"] = [_font_name, "DejaVu Sans"]
+else:
+    # 兜底：字体文件缺失时退回常见系统中文字体
+    plt.rcParams["font.sans-serif"] = [
+        "Microsoft YaHei",
+        "SimHei",
+        "PingFang SC",
+        "Noto Sans CJK SC",
+        "DejaVu Sans",
+    ]
 plt.rcParams["axes.unicode_minus"] = False  # 正确显示负号
 
 

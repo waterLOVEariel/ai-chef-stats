@@ -19,12 +19,11 @@ from __future__ import annotations
 
 import base64
 import os
-from typing import Optional
+from typing import Callable, Iterator, Optional
 
 from dotenv import load_dotenv
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_core.output_parsers import PydanticOutputParser
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field
 
@@ -80,13 +79,35 @@ _SYSTEM_TEMPLATE = """你是一名专业的私人厨师兼营养师。用户会�
 {format_instructions}
 """
 
-_prompt = ChatPromptTemplate.from_messages(
-    [
-        ("system", _SYSTEM_TEMPLATE),
-        ("placeholder", "{history}"),
-        ("human", "{input}"),
-    ]
-)
+
+def _build_messages(
+    ingredients: str,
+    format_instructions: str,
+    image_bytes: Optional[bytes],
+    image_mime: str,
+) -> list:
+    """构造发给 LLM 的消息列表（system + human）。
+
+    图片以 base64 data URI 内联进 HumanMessage，调用支持视觉的多模态模型。
+    """
+    system = SystemMessage(content=_SYSTEM_TEMPLATE.format(
+        format_instructions=format_instructions
+    ))
+
+    if image_bytes:
+        image_url = _image_to_data_uri(image_bytes, image_mime)
+        text = ingredients.strip() or "请识别图片中的食材，并据此设计一道菜。"
+        human = HumanMessage(
+            content=[
+                {"type": "text", "text": text},
+                {"type": "image_url", "image_url": {"url": image_url}},
+            ]
+        )
+    else:
+        text = ingredients.strip() or "请根据常见家常食材设计一道菜。"
+        human = HumanMessage(content=text)
+
+    return [system, human]
 
 
 # ---------------------------------------------------------------------------
@@ -154,7 +175,7 @@ def generate_recipe(
     image_bytes: Optional[bytes] = None,
     image_mime: str = "image/jpeg",
 ) -> Recipe:
-    """接收食材清单文本和/或食材图片，调用 LLM 返回结构化食谱。
+    """接收食材清单文本和/或食材图片，调用 LLM 返回结构化食谱（非流式）。
 
     Args:
         ingredients: 用户输入的食材清单文本（可为空，当只传图片时）。
@@ -166,27 +187,27 @@ def generate_recipe(
     """
     llm = _get_llm()
     format_instructions = _output_parser.get_format_instructions()
+    messages = _build_messages(ingredients, format_instructions, image_bytes, image_mime)
 
-    # 构造 HumanMessage：有图则多模态，无图则纯文本
-    if image_bytes:
-        image_url = _image_to_data_uri(image_bytes, image_mime)
-        text = ingredients.strip() or "请识别图片中的食材，并据此设计一道菜。"
-        content: list[dict] = [
-            {"type": "text", "text": text},
-            {"type": "image_url", "image_url": {"url": image_url}},
-        ]
-    else:
-        text = ingredients.strip()
-        content = text
-
-    # 填充 prompt（history 留空，本项目不启用多轮记忆）
-    messages = _prompt.format_messages(
-        history=[],
-        format_instructions=format_instructions,
-        input=[HumanMessage(content=content)],
-    )
-
-    # 调用 LLM 并解析
     response = llm.invoke(messages)
     recipe: Recipe = _output_parser.parse(response.content)
     return recipe
+
+
+def stream_recipe(
+    ingredients: str = "",
+    image_bytes: Optional[bytes] = None,
+    image_mime: str = "image/jpeg",
+) -> Iterator[str]:
+    """流式版本：逐 token 返回 LLM 的原始输出文本。
+
+    调用方用 st.write_stream 边生成边展示；生成结束后自行用
+    main._output_parser.parse() 解析成 Recipe。
+    """
+    llm = _get_llm()
+    format_instructions = _output_parser.get_format_instructions()
+    messages = _build_messages(ingredients, format_instructions, image_bytes, image_mime)
+
+    for chunk in llm.stream(messages):
+        if chunk.content:
+            yield chunk.content

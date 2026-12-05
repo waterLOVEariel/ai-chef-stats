@@ -90,29 +90,47 @@ if generate_btn:
     if not ingredients.strip() and image_bytes is None:
         st.error("请至少输入一种食材，或上传一张食材照片。")
     else:
-        with st.spinner("AI 正在识别食材并为你设计食谱……"):
-            try:
-                recipe = main.generate_recipe(
+        # 流式生成：边输出边显示（先看原始 JSON 流式滚动，结束后解析为结构化食谱）
+        raw_placeholder = st.empty()
+        raw_text = ""
+        try:
+            with st.spinner("AI 正在识别食材并为你设计食谱……"):
+                # 逐 token 流式接收
+                for token in main.stream_recipe(
                     ingredients=ingredients,
                     image_bytes=image_bytes,
                     image_mime=image_mime,
-                )
-            except ValueError as e:
-                st.error(str(e))
-                st.stop()
-            except Exception as e:  # noqa: BLE001 —— 网络/服务/模型不支持图片等统一兜底
-                msg = str(e)
-                if image_bytes is not None and (
-                    "image" in msg.lower() or "视觉" in msg or "multimodal" in msg.lower()
                 ):
-                    st.error(
-                        "生成失败，可能是当前模型不支持图片识别。"
-                        "请在 .env 中把 OPENAI_MODEL 换成支持视觉的多模态模型"
-                        "（如 qwen-vl-plus / glm-4v / gpt-4o）。\n\n原始错误：" + msg
+                    raw_text += token
+                    raw_placeholder.markdown(
+                        "```json\n" + raw_text + "\n```"
                     )
-                else:
-                    st.error(f"生成失败：{msg}")
-                st.stop()
+        except ValueError as e:
+            st.error(str(e))
+            st.stop()
+        except Exception as e:  # noqa: BLE001 —— 网络/服务/模型不支持图片等统一兜底
+            msg = str(e)
+            if image_bytes is not None and (
+                "image" in msg.lower() or "视觉" in msg or "multimodal" in msg.lower()
+            ):
+                st.error(
+                    "生成失败，可能是当前模型不支持图片识别。"
+                    "请在 Secrets 中把 OPENAI_MODEL 换成支持视觉的多模态模型"
+                    "（如 qwen3.5-plus / qwen-vl-max）。\n\n原始错误：" + msg
+                )
+            else:
+                st.error(f"生成失败：{msg}")
+            st.stop()
+
+        # 流式结束后，把原始 JSON 解析成结构化食谱对象
+        try:
+            recipe = main._output_parser.parse(raw_text)
+        except Exception as e:  # noqa: BLE001
+            st.error(f"输出解析失败：{e}\n\n模型原始输出：\n```\n{raw_text}\n```")
+            st.stop()
+
+        # 隐藏原始 JSON，转为正式展示
+        raw_placeholder.empty()
 
         # ---- 食谱正文 ----
         st.subheader(f"🍽️ {recipe.title}")
