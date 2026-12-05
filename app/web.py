@@ -86,9 +86,9 @@ with st.sidebar:
 # ---------------------------------------------------------------------------
 # 单道菜详情渲染
 # ---------------------------------------------------------------------------
-def _render_recipe_detail(recipe, servings: int):
+def _render_recipe_detail(recipe, servings: int, order: int = 1):
     """渲染单道菜的完整详情：基本信息、食材、步骤、营养与成本图表。"""
-    st.markdown(f"### 🍳 {recipe.title}")
+    st.markdown(f"### 🍳 {order}. {recipe.title}")
     col1, col2, col3 = st.columns(3)
     col1.metric("制作难度", recipe.difficulty)
     col2.metric("烹饪时长", recipe.cooking_time)
@@ -132,21 +132,14 @@ if generate_btn:
     if not ingredients.strip() and image_bytes is None:
         st.error("请至少输入一种食材，或上传一张食材照片。")
     else:
-        # 流式生成：边输出边显示（先看原始 JSON 流式滚动，结束后解析为结构化食谱）
-        raw_placeholder = st.empty()
-        raw_text = ""
+        # 一次性生成：spinner 等待完成后直接渲染，不显示原始 JSON
         try:
             with st.spinner("AI 正在识别食材并为你设计食谱……"):
-                # 逐 token 流式接收
-                for token in main.stream_recipe(
+                result = main.generate_recipe(
                     ingredients=ingredients,
                     image_bytes=image_bytes,
                     image_mime=image_mime,
-                ):
-                    raw_text += token
-                    raw_placeholder.markdown(
-                        "```json\n" + raw_text + "\n```"
-                    )
+                )
         except ValueError as e:
             st.error(str(e))
             st.stop()
@@ -163,16 +156,6 @@ if generate_btn:
             else:
                 st.error(f"生成失败：{msg}")
             st.stop()
-
-        # 流式结束后，把原始 JSON 解析成结构化结果对象
-        try:
-            result = main._output_parser.parse(raw_text)
-        except Exception as e:  # noqa: BLE001
-            st.error(f"输出解析失败：{e}\n\n模型原始输出：\n```\n{raw_text}\n```")
-            st.stop()
-
-        # 隐藏原始 JSON，转为正式展示
-        raw_placeholder.empty()
 
         recipes = result.recipes
         identified = result.identified_ingredients
@@ -193,18 +176,11 @@ if generate_btn:
 
         st.divider()
 
-        # ---- 候选菜谱列表 ----
-        st.subheader(f"🍽️ 为你推荐 {len(recipes)} 道菜（点开查看详情）")
-        recipe_titles = [r.title for r in recipes]
-
-        # 用 selectbox 让用户选择要看哪道菜
-        selected_title = st.selectbox("选择菜品", recipe_titles, key="recipe_selector")
-
-        # 找到选中的菜
-        for recipe in recipes:
-            if recipe.title == selected_title:
-                _render_recipe_detail(recipe, servings)
-                break
+        # ---- 全部候选菜谱按序展开 ----
+        st.subheader(f"🍽️ 为你推荐 {len(recipes)} 道菜")
+        for idx, recipe in enumerate(recipes, start=1):
+            st.markdown(f"---")
+            _render_recipe_detail(recipe, servings, order=idx)
 
 else:
     st.info("👈 在左侧输入食材文字或上传食材照片，点击「生成食谱」开始。")
