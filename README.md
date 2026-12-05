@@ -7,6 +7,13 @@
 
 ---
 
+## 🌐 在线访问
+
+- **在线应用**：https://ai-chef-stats-d9flappqvzgceprwatpy9y6.streamlit.app/
+- **源码仓库**：https://github.com/waterLOVEariel/ai-chef-stats
+
+---
+
 ## ✨ 功能特性
 
 | 模块 | 说明 |
