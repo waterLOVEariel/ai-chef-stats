@@ -11,6 +11,13 @@
 
 from __future__ import annotations
 
+import os
+import sys
+
+# 把仓库根目录加入 sys.path，保证 `from app import ...` 在任意运行方式下都能解析。
+# 本地（uv run streamlit run app/web.py）与 Streamlit Cloud 均生效。
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 import streamlit as st
 
 from app import main
